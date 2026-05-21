@@ -1,4 +1,3 @@
-import { glob } from 'fs/promises'
 import { join, normalize, posix, sep } from 'path'
 import _routerMock from 'next-router-mock'
 import { createDynamicRouteParser } from 'next-router-mock/dynamic-routes'
@@ -18,9 +17,15 @@ const removePrefix = (str: string) => str.replace(pagesRoot, ``)
 const removeExt = (str: string) => str.replace(/.tsx|\/index.tsx/, ``)
 
 // Glob the `pages/` directory for all dynamic route segments
-const paths = [
-  ...(await Array.fromAsync(glob(`${pagesRoot}/**/*\].tsx`))),
-  ...(await Array.fromAsync(glob(`${pagesRoot}/**/**\]/**/index.tsx`))),
-].map(pipe(normalize, toPosix, removePrefix, removeExt))
+// Use dynamic import to support Node versions that don't have fs/promises.glob (< 22)
+const { glob } = await import('fs/promises').catch(() => ({ glob: null }))
+
+let paths: string[] = []
+if (typeof glob === 'function') {
+  paths = [
+    ...(await Array.fromAsync(glob(`${pagesRoot}/**/*\].tsx`))),
+    ...(await Array.fromAsync(glob(`${pagesRoot}/**/**\]/**/index.tsx`))),
+  ].map(pipe(normalize, toPosix, removePrefix, removeExt))
+}
 
 routerMock.useParser(createDynamicRouteParser(paths))
